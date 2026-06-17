@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comix Downloader — Settings</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div id="app">
+    <h1>⚙️ Comix Downloader Settings</h1>
+
+    <section>
+      <h2>Download</h2>
+
+      <div class="field">
+        <label for="output-format">Default Output Format</label>
+        <select id="output-format">
+          <option value="images">Images (individual files)</option>
+          <option value="cbz">CBZ (Comic Book ZIP)</option>
+          <option value="pdf">PDF</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="download-path">Download Path</label>
+        <input type="text" id="download-path" placeholder="ComixDownloads" />
+        <p class="hint">Subfolder name inside your browser's download directory.</p>
+      </div>
+
+      <div class="field">
+        <label for="max-chapter-workers">Max Chapter Workers</label>
+        <input type="number" id="max-chapter-workers" min="1" max="10" value="3" />
+        <p class="hint">How many chapters to download simultaneously (1-10).</p>
+      </div>
+
+      <div class="field">
+        <label for="max-image-workers">Max Image Workers</label>
+        <input type="number" id="max-image-workers" min="1" max="20" value="5" />
+        <p class="hint">How many images to download simultaneously (1-20).</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Retry</h2>
+
+      <div class="field">
+        <label for="retry-count">Retry Count</label>
+        <input type="number" id="retry-count" min="0" max="10" value="3" />
+        <p class="hint">Number of retry attempts for failed downloads.</p>
+      </div>
+
+      <div class="field">
+        <label for="retry-delay">Retry Delay (seconds)</label>
+        <input type="number" id="retry-delay" min="0.5" max="30" step="0.5" value="2" />
+        <p class="hint">Base delay between retries (exponential backoff).</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Advanced</h2>
+
+      <div class="field checkbox">
+        <label>
+          <input type="checkbox" id="keep-images" />
+          Keep images after CBZ/PDF creation
+        </label>
+        <p class="hint">If enabled, individual image files are kept even when downloading as CBZ or PDF.</p>
+      </div>
+
+      <div class="field checkbox">
+        <label>
+          <input type="checkbox" id="enable-logs" />
+          Enable debug logging
+        </label>
+        <p class="hint">Log debug messages to the browser console.</p>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="btn-save" class="btn-primary">Save Settings</button>
+      <button id="btn-reset" class="btn-secondary">Reset to Defaults</button>
+    </div>
+
+    <p id="status" class="status hidden"></p>
+  </div>
+
+  <script type="module" src="options.ts"></script>
+</body>
+</html>

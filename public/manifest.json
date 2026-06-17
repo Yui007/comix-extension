@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Comix Downloader",
+  "version": "1.0.0",
+  "description": "Download manga chapters from comix.to as Images, PDF, or CBZ.",
+  "permissions": [
+    "storage",
+    "downloads",
+    "activeTab",
+    "offscreen",
+    "scripting",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://comix.to/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "assets/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://comix.to/title/*"],
+      "js": ["content/title.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://comix.to/title/*/*-chapter-*"],
+      "js": ["content/reader.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options/options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

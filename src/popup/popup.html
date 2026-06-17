@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comix Downloader</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <h1>📖 Comix Downloader</h1>
+    </header>
+
+    <!-- Loading state -->
+    <div id="loading" class="state-view">
+      <div class="spinner"></div>
+      <p>Scanning page…</p>
+    </div>
+
+    <!-- Error / not-on-page state -->
+    <div id="error-view" class="state-view hidden">
+      <p id="error-message" class="error-text"></p>
+    </div>
+
+    <!-- Main content (shown when manga detected) -->
+    <div id="main-view" class="hidden">
+      <!-- Manga info card -->
+      <div id="manga-card" class="manga-card">
+        <img id="manga-cover" class="manga-cover" src="" alt="Cover" />
+        <div class="manga-meta">
+          <h2 id="manga-title" class="manga-title"></h2>
+          <p id="manga-alt-titles" class="manga-alt"></p>
+          <div class="manga-stats">
+            <span id="manga-chapters-count"></span>
+            <span id="manga-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Format selector -->
+      <div class="format-row">
+        <label class="label">Format</label>
+        <div class="format-options">
+          <button class="format-btn active" data-format="images" title="Download as individual images">🖼️ Images</button>
+          <button class="format-btn" data-format="pdf" title="Download as PDF">📄 PDF</button>
+          <button class="format-btn" data-format="cbz" title="Download as CBZ archive">📦 CBZ</button>
+        </div>
+      </div>
+
+      <!-- Chapter list -->
+      <div class="chapter-section">
+        <div class="chapter-header">
+          <label class="label">Chapters</label>
+          <div class="chapter-controls">
+            <button id="btn-select-all" class="btn-sm">All</button>
+            <button id="btn-select-none" class="btn-sm">None</button>
+            <input id="chapter-filter" type="text" placeholder="Filter…" class="input-sm" />
+          </div>
+        </div>
+        <div id="chapter-list" class="chapter-list">
+          <!-- Chapter items injected here -->
+        </div>
+        <p id="chapter-count" class="chapter-count"></p>
+      </div>
+
+      <!-- Download button -->
+      <button id="btn-download" class="btn-download" disabled>
+        <span id="btn-download-text">Select chapters to download</span>
+      </button>
+
+      <!-- Progress area -->
+      <div id="progress-area" class="progress-area hidden">
+        <div class="progress-bar">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <p id="progress-text" class="progress-text"></p>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="popup.ts"></script>
+</body>
+</html>
