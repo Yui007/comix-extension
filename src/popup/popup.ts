@@ -5,6 +5,7 @@
 import { OutputFormat, type Chapter, type MangaInfo } from '../core/models.js';
 import { getDownloadConfig, type DownloadConfig } from '../core/config.js';
 import { debug, info, warn, error } from '../core/logger.js';
+import { isComixHost } from '../core/constants.js';
 
 // ---------------------------------------------------------------------------
 // DOM refs
@@ -333,12 +334,12 @@ chrome.runtime.onMessage.addListener((message) => {
 // URL validation
 // ---------------------------------------------------------------------------
 
-/** Check whether a URL is a comix.to manga title page */
+/** Check whether a URL is a supported Comix manga title page */
 function isComixTitlePage(url: string | undefined): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
-    if (parsed.hostname !== 'comix.to' && !parsed.hostname.endsWith('.comix.to')) {
+    if (!isComixHost(parsed.hostname)) {
       return false;
     }
     // Title page: /title/<slug> but NOT /title/<slug>/<chapter-id>-chapter-...
@@ -430,7 +431,7 @@ async function init() {
 
   if (!isComixTitlePage(tabUrl)) {
     showError(
-      'Not on a comix.to page.\nNavigate to a manga title page and try again.'
+      'Not on a Comix page.\nNavigate to a manga title page and try again.'
     );
     return;
   }

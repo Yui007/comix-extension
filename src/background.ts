@@ -8,7 +8,7 @@ import { info, warn, error, debug } from './core/logger.js';
 import { type Chapter, type MangaInfo, OutputFormat, getSafeTitle, getSafeFolderName } from './core/models.js';
 import { type DownloadConfig } from './core/config.js';
 import { retryWithBackoff } from './core/retry.js';
-import { BASE_URL } from './core/constants.js';
+import { BASE_URL, COMIX_DOMAINS } from './core/constants.js';
 // @ts-ignore — jszip uses export = which requires esModuleInterop (enabled in tsconfig)
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
@@ -531,7 +531,7 @@ function buildComicInfoXml(manga: MangaInfo, chapter: Chapter, pageCount: number
 
   const hashOrId = manga.hash_id ?? manga.manga_id ?? '';
   const slug = manga.slug ?? '';
-  lines.push(`  <Web>https://comix.to/title/${hashOrId}-${slug}</Web>`);
+  lines.push(`  <Web>${BASE_URL}/title/${hashOrId}-${slug}</Web>`);
 
   lines.push('</ComicInfo>');
   return lines.join('\n');
@@ -714,82 +714,108 @@ async function setupRefererRule() {
     'other' as chrome.declarativeNetRequest.ResourceType,
   ];
 
-  // Shared request headers: spoof Referer + Origin so CDN accepts the request
-  const spoofRequestHeaders = [
-    {
-      header: 'Referer',
-      operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
-      value: 'https://comix.to/',
-    },
-    {
-      header: 'Origin',
-      operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
-      value: 'https://comix.to',
-    },
-  ];
+  const rules: chrome.declarativeNetRequest.Rule[] = [];
+  let nextRuleId = 1001;
 
-  // CORS response headers: allow content script (comix.to origin) to read
-  // cross-origin CDN responses via fetch()
-  const corsResponseHeaders = [
-    {
-      header: 'Access-Control-Allow-Origin',
-      operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
-      value: 'https://comix.to',
-    },
-    {
-      header: 'Access-Control-Allow-Credentials',
-      operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
-      value: 'true',
-    },
-  ];
+  // One rule set per site origin so Referer/Origin/CORS match the page the
+  // content script runs on. The global fallback keeps service-worker fetches
+  // working (its initiator is the extension, not a site domain).
+  const addRulesFor = (
+    origin: string,
+    priority: number,
+    initiatorDomains?: string[],
+  ) => {
+    const spoofRequestHeaders = [
+      {
+        header: 'Referer',
+        operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
+        value: `${origin}/`,
+      },
+      {
+        header: 'Origin',
+        operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
+        value: origin,
+      },
+    ];
 
-  const rules = [
-    // Rule 1001: wowpic CDN — modify both request and response headers
-    {
-      id: 1001,
-      priority: 1,
-      action: {
-        type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
-        requestHeaders: spoofRequestHeaders,
-        responseHeaders: corsResponseHeaders,
+    // CORS response headers: allow the content script to read cross-origin
+    // CDN responses via fetch()
+    const corsResponseHeaders = [
+      {
+        header: 'Access-Control-Allow-Origin',
+        operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
+        value: origin,
       },
-      condition: {
-        urlFilter: '*wowpic*',
-        resourceTypes: cdnResourceTypes,
+      {
+        header: 'Access-Control-Allow-Credentials',
+        operation: 'set' as chrome.declarativeNetRequest.HeaderOperation,
+        value: 'true',
       },
-    },
-    // Rule 1002: any *.store domain (catches dynamic CDN subdomains)
-    {
-      id: 1002,
-      priority: 1,
-      action: {
-        type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
-        requestHeaders: spoofRequestHeaders,
-        responseHeaders: corsResponseHeaders,
+    ];
+
+    const scoped = initiatorDomains ? { initiatorDomains } : {};
+
+    rules.push(
+      // wowpic CDN — modify both request and response headers
+      {
+        id: nextRuleId++,
+        priority,
+        action: {
+          type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
+          requestHeaders: spoofRequestHeaders,
+          responseHeaders: corsResponseHeaders,
+        },
+        condition: {
+          urlFilter: '*wowpic*',
+          resourceTypes: cdnResourceTypes,
+          ...scoped,
+        },
       },
-      condition: {
-        urlFilter: '*://*.store/*',
-        resourceTypes: cdnResourceTypes,
+      // any *.store domain (catches dynamic CDN subdomains)
+      {
+        id: nextRuleId++,
+        priority,
+        action: {
+          type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
+          requestHeaders: spoofRequestHeaders,
+          responseHeaders: corsResponseHeaders,
+        },
+        condition: {
+          urlFilter: '*://*.store/*',
+          resourceTypes: cdnResourceTypes,
+          ...scoped,
+        },
       },
-    },
-    // Rule 1003: comix.to itself — spoof request headers only (no CORS needed, same-origin)
-    {
-      id: 1003,
-      priority: 1,
-      action: {
-        type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
-        requestHeaders: spoofRequestHeaders,
+      // the site itself — spoof request headers only (no CORS needed)
+      {
+        id: nextRuleId++,
+        priority,
+        action: {
+          type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
+          requestHeaders: spoofRequestHeaders,
+        },
+        condition: {
+          urlFilter: new URL(origin).hostname,
+          resourceTypes: cdnResourceTypes,
+          ...scoped,
+        },
       },
-      condition: {
-        urlFilter: '*comix.to*',
-        resourceTypes: cdnResourceTypes,
-      },
-    },
-  ];
+    );
+  };
+
+  for (const domain of COMIX_DOMAINS) {
+    addRulesFor(`https://${domain}`, 2, [domain]);
+  }
+  addRulesFor(BASE_URL, 1);
+
+  const removeRuleIds = Array.from(
+    { length: COMIX_DOMAINS.length * 3 + 3 },
+    (_, i) => 1001 + i,
+  );
 
   try {
     await chrome.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: [1001, 1002, 1003],
+      removeRuleIds,
       addRules: rules,
     });
     info('DNR request spoof + CORS response rules registered successfully.');
